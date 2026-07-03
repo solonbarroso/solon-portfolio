@@ -72,7 +72,7 @@ const SERVICES = [
   {
     icon: '🎯',
     title: 'EASM Shield',
-    tag: 'SaaS · A partir de R$697/mês',
+    tag: '🔥 PROMO: A partir de R$348/mês (50% OFF)',
     desc: 'Plataforma SaaS de External Attack Surface Management. Mapeia subdomínios, portas expostas, Shadow IT e vulnerabilidades na sua infraestrutura externa — automaticamente, 24h.',
     cta: 'Ver demonstração',
     href: 'https://easm.solonsec.org',
@@ -301,37 +301,50 @@ export default function Home() {
             </div>
           </a>
 
+          {/* Banner Promoção Relâmpago */}
+          <div className="mb-6 p-4 rounded-xl border border-yellow-500/40 bg-yellow-500/10 flex items-center gap-3">
+            <span className="text-2xl">⚡</span>
+            <div>
+              <div className="text-yellow-400 font-bold text-sm">PROMOÇÃO RELÂMPAGO — 50% OFF em todos os planos</div>
+              <div className="text-textSub text-xs mt-0.5">Por tempo limitado. Desconto aplicado automaticamente no checkout.</div>
+            </div>
+          </div>
+
           <div className="grid sm:grid-cols-3 gap-4">
             {[
-              { name: 'Starter',    price: 'R$697',   period: '/mês', domains: '3 domínios',  scans: 'Scan diário',   features: ['Dashboard executivo', 'Alertas por email', 'Relatório PDF'] },
-              { name: 'Growth',     price: 'R$1.997', period: '/mês', domains: '10 domínios', scans: '4 scans/dia',   features: ['Tudo do Starter', 'API access', 'Webhooks', 'Análise IA PT-BR'], highlight: true },
-              { name: 'Enterprise', price: 'R$5.497', period: '/mês', domains: 'Ilimitado',   scans: 'Scan contínuo', features: ['Tudo do Growth', 'SLA 99.9%', 'Onboarding dedicado'] },
+              { name: 'Starter',    originalPrice: 'R$697',   promoPrice: 'R$348',   period: '/mês', domains: '3 domínios',  scans: 'Scan diário',   features: ['Dashboard executivo', 'Alertas por email', 'Relatório PDF'] },
+              { name: 'Growth',     originalPrice: 'R$1.997', promoPrice: 'R$998',   period: '/mês', domains: '10 domínios', scans: '4 scans/dia',   features: ['Tudo do Starter', 'API access', 'Webhooks', 'Análise IA PT-BR'], highlight: true },
+              { name: 'Enterprise', originalPrice: 'R$5.497', promoPrice: 'R$2.748', period: '/mês', domains: 'Ilimitado',   scans: 'Scan contínuo', features: ['Tudo do Growth', 'SLA 99.9%', 'Onboarding dedicado'] },
             ].map(p => (
-              <div key={p.name}
-                   className={`p-6 rounded-xl border
+              <div key={p.name} className="relative">
+                <div className="absolute -top-2.5 right-3 px-2 py-0.5 bg-yellow-500 text-black text-[10px] font-bold rounded-full">50% OFF</div>
+                <div className={`p-6 rounded-xl border h-full
                      ${(p as any).highlight ? 'border-brand bg-brand/5' : 'border-border bg-surface'}`}>
-                {(p as any).highlight && (
-                  <div className="text-[10px] font-mono text-brand font-bold mb-3">★ MAIS POPULAR</div>
-                )}
-                <div className="text-xl font-bold mb-1">{p.name}</div>
-                <div className="text-3xl font-bold text-brand font-mono">{p.price}
-                  <span className="text-sm text-textSub font-normal">{p.period}</span>
+                  {(p as any).highlight && (
+                    <div className="text-[10px] font-mono text-brand font-bold mb-3">★ MAIS POPULAR</div>
+                  )}
+                  <div className="text-xl font-bold mb-1">{p.name}</div>
+                  <div className="text-xs text-textSub line-through">{p.originalPrice}/mês</div>
+                  <div className="text-3xl font-bold text-brand font-mono mt-0.5">{(p as any).promoPrice}
+                    <span className="text-sm text-textSub font-normal">{p.period}</span>
+                  </div>
+                  <div className="text-xs text-textSub mt-1 mb-4">{p.domains} · {p.scans}</div>
+                  <ul className="space-y-2 mb-6">
+                    {p.features.map(f => (
+                      <li key={f} className="text-sm text-textSub flex gap-2">
+                        <span className="text-brand">✓</span>{f}
+                      </li>
+                    ))}
+                  </ul>
+                  <a href={`https://easm.solonsec.org/checkout?plan=${p.name.toLowerCase()}`}
+                     target="_blank" rel="noopener noreferrer"
+                     className={`block text-center py-2.5 rounded-lg text-sm font-medium transition-all
+                       ${(p as any).highlight
+                         ? 'bg-brand text-bg hover:bg-brandDim'
+                         : 'border border-border text-textSub hover:border-brand hover:text-brand'}`}>
+                    Garantir 50% OFF
+                  </a>
                 </div>
-                <div className="text-xs text-textSub mt-1 mb-4">{p.domains} · {p.scans}</div>
-                <ul className="space-y-2 mb-6">
-                  {p.features.map(f => (
-                    <li key={f} className="text-sm text-textSub flex gap-2">
-                      <span className="text-brand">✓</span>{f}
-                    </li>
-                  ))}
-                </ul>
-                <a href="#contact"
-                   className={`block text-center py-2.5 rounded-lg text-sm font-medium transition-all
-                     ${(p as any).highlight
-                       ? 'bg-brand text-bg hover:bg-brandDim'
-                       : 'border border-border text-textSub hover:border-brand hover:text-brand'}`}>
-                  Começar agora
-                </a>
               </div>
             ))}
           </div>
