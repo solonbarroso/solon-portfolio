@@ -167,7 +167,7 @@ export default function Home() {
         <div className="relative max-w-5xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-brand/30 bg-brand/5 text-brand text-xs font-mono mb-6">
             <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse-brand" />
-            Disponível para novos projetos · Manaus, AM
+            Disponível para novos projetos · Brasil, Remoto
           </div>
 
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight leading-tight mb-4">
