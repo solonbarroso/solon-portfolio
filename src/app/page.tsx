@@ -80,11 +80,11 @@ const SERVICES = [
   },
   {
     icon: '🔴',
-    title: 'Red Team / Pentest',
-    tag: 'A partir de R$5.000 / escopo',
-    desc: 'Operações de Red Team com TTPs reais (MITRE ATT&CK), exploração de Active Directory, movimentação lateral e exfiltração. Pentest web, mobile, API e infraestrutura com relatório executivo e técnico.',
-    cta: 'Solicitar proposta',
-    href: '#contact',
+    title: 'Pentest & Validação',
+    tag: 'A partir de R$2.900 · clientes EASM com 25% OFF',
+    desc: 'Testes de invasão manuais com prova de conceito real — Web, API e superfície externa. Relatório técnico e executivo compatível com LGPD. Clientes EASM têm 25% de desconto: a fase de reconhecimento já está feita.',
+    cta: 'Ver serviços e preços',
+    href: '/pentest',
     highlight: false,
   },
   {
@@ -167,7 +167,7 @@ export default function Home() {
         <div className="relative max-w-5xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-brand/30 bg-brand/5 text-brand text-xs font-mono mb-6">
             <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse-brand" />
-            Disponível para novos projetos · Brasil, Remoto
+            Disponível para novos projetos · Manaus, AM
           </div>
 
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight leading-tight mb-4">
