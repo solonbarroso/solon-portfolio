@@ -88,6 +88,15 @@ const SERVICES = [
     highlight: false,
   },
   {
+    icon: '⚡',
+    title: 'PTaaS · Pentest Ágil & Contínuo',
+    tag: 'Web & APIs · A partir de R$1.497 / avaliação',
+    desc: 'Auditoria de alta cobertura para portais web e APIs através de esteira proprietária contínua. Identificação precisa de falhas de controle de acesso (BOLA/IDOR), lógica de negócios e OWASP Top 10, com validação manual e PoC reproduzível por Solon Barroso (5 CVEs). Entrega em até 48h.',
+    cta: 'Solicitar avaliação rápida',
+    href: '#contact',
+    highlight: false,
+  },
+  {
     icon: '🛡️',
     title: 'vCISO Fracional',
     tag: 'R$3.000/mês · com EASM Growth incluso R$3.500/mês',
