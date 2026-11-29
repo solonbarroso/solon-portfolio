@@ -91,7 +91,7 @@ const SERVICES = [
     icon: '⚡',
     title: 'PTaaS · Pentest Ágil & Contínuo',
     tag: 'Web & APIs · A partir de R$1.497 / avaliação',
-    desc: 'Auditoria de alta cobertura para portais web e APIs através de esteira proprietária contínua. Identificação precisa de falhas de controle de acesso (BOLA/IDOR), lógica de negócios e OWASP Top 10, com validação manual e PoC reproduzível por Solon Barroso (5 CVEs). Entrega em até 48h.',
+    desc: 'Auditoria de alta cobertura para portais web e APIs através de esteira proprietária contínua. Identificação precisa de falhas de controle de acesso (BOLA/IDOR), lógica de negócios e OWASP Top 10, com validação manual e PoC reproduzível por Solon Barroso (5 CVEs). Disponível avulso ou no Pacote Combo com EASM Shield.',
     cta: 'Solicitar avaliação rápida',
     href: '#contact',
     highlight: false,
@@ -356,6 +356,25 @@ export default function Home() {
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Card Combo EASM Shield + PTaaS */}
+          <div className="mt-8 p-6 rounded-xl border border-brand/40 bg-gradient-to-r from-brand/10 via-surface to-surface">
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-brand text-bg font-bold uppercase">
+                  Combo Proteção Contínua 360°
+                </span>
+                <h3 className="text-xl font-bold mt-2">EASM Shield + Pentest Ágil Semestral</h3>
+                <p className="text-sm text-textSub mt-1 max-w-2xl">
+                  Defesa ofensiva e proativa para a sua empresa: monitoramento contínuo de superfície de ataque (EASM 24/7) com alertas em tempo real somado a 1 auditoria ofensiva PTaaS semestral na aplicação principal, com relatório técnico, executivo e validação direta por Solon Barroso.
+                </p>
+              </div>
+              <a href="#contact"
+                 className="whitespace-nowrap px-6 py-3 bg-brand text-bg font-bold rounded-lg hover:bg-brandDim transition-all text-sm brand-glow">
+                Consultar Pacote Combo →
+              </a>
+            </div>
           </div>
         </div>
       </section>
