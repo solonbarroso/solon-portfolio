@@ -1,6 +1,14 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { SiteNav } from '../../components/SiteNav'
+import {
+  buildSafeMailto,
+  safeLookup,
+  sanitizeMultiline,
+  sanitizeSingleLine,
+  validateEmailInput,
+} from '../../lib/form-security'
 
 type PackageKey = 'mvp-enxuto' | 'saas-web-api' | 'produto-complexo'
 type PlatformBand = 'web_only' | 'web_api_admin' | 'mobile_plus_api'
@@ -28,33 +36,6 @@ interface BuildScopeFormState {
   urgency: UrgencyBand
   appIdea: string
   apisPlanned: string
-}
-
-const CONTROL_AND_BIDI_RE = /[\u0000-\u001F\u007F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g
-const MULTILINE_CONTROL_AND_BIDI_RE = /[\u0000-\u0009\u000B-\u001F\u007F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g
-const EMAIL_BASIC_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@<>()[\]\\,;:"']{2,}$/
-
-function sanitizeSingleLine(value: string, maxLen: number): string {
-  return value.replace(CONTROL_AND_BIDI_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen)
-}
-
-function sanitizeMultiline(value: string, maxLen: number): string {
-  return value.replace(/\r\n?/g, '\n').replace(MULTILINE_CONTROL_AND_BIDI_RE, '').trim().slice(0, maxLen)
-}
-
-function safeLookup<T extends string>(map: Record<T, string>, key: string, fallback: string): string {
-  return Object.prototype.hasOwnProperty.call(map, key) ? map[key as T] : fallback
-}
-
-function validateEmailInput(raw: string): { ok: boolean; normalized: string; error?: string } {
-  const cleaned = sanitizeSingleLine(raw, 120)
-  if (!cleaned) {
-    return { ok: false, normalized: '', error: 'Informe um e-mail corporativo válido.' }
-  }
-  if (!EMAIL_BASIC_RE.test(cleaned)) {
-    return { ok: false, normalized: cleaned, error: 'Formato de e-mail inválido.' }
-  }
-  return { ok: true, normalized: cleaned }
 }
 
 const PACKAGES: Array<{
@@ -385,16 +366,7 @@ export default function DesenvolvimentoPage() {
 
   const mailtoHref = useMemo(() => {
     const safeClient = sanitizeSingleLine(form.company || form.name, 80) || 'Novo Projeto'
-    const subject = encodeURIComponent(`[Build Seguro · ${estimate.tier}] Pré-escopo de ${safeClient}`)
-    const prefix = `mailto:suporte@solonsec.org?subject=${subject}&body=`
-    const encodedBody = encodeURIComponent(formattedSummary)
-    if (prefix.length + encodedBody.length <= 1900) {
-      return prefix + encodedBody
-    }
-    const compactText =
-      formattedSummary.slice(0, 700) +
-      '\n\n[Resumo completo exibido na página — copie e cole caso o texto tenha sido truncado]'
-    return prefix + encodeURIComponent(compactText)
+    return buildSafeMailto(`[Build Seguro · ${estimate.tier}] Pré-escopo de ${safeClient}`, formattedSummary)
   }, [estimate.tier, form.company, form.name, formattedSummary])
 
   const handleSelectPackage = (pkg: PackageKey) => {
@@ -481,25 +453,7 @@ export default function DesenvolvimentoPage() {
   return (
     <div className="min-h-screen bg-bg text-text">
 
-      {/* ── NAV ── */}
-      <nav className="fixed top-0 w-full z-50 border-b border-border bg-bg/80 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
-          <a href="/" className="font-mono text-brand font-bold tracking-tight hover:opacity-80 transition-opacity">
-            solon<span className="text-textSub">.sec</span>
-          </a>
-          <div className="hidden sm:flex items-center gap-6 text-sm text-textSub">
-            <a href="/" className="hover:text-brand transition-colors">← Início</a>
-            <a href="/pentest" className="hover:text-brand transition-colors">Pentest</a>
-            <a href="#pacotes" className="hover:text-brand transition-colors">Faixas</a>
-            <a href="#regras" className="hover:text-brand transition-colors">Regras & 40%</a>
-            <a href="#escopo"
-               className="px-4 py-1.5 rounded border border-brand text-brand text-xs font-mono
-                          hover:bg-brand hover:text-bg transition-all">
-              Dimensionar projeto
-            </a>
-          </div>
-        </div>
-      </nav>
+      <SiteNav current="desenvolvimento" ctaHref="#escopo" ctaLabel="Dimensionar projeto" />
 
       {/* ── HERO ── */}
       <section className="relative pt-32 pb-20 px-6 overflow-hidden">

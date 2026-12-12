@@ -2,21 +2,25 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Solon Barroso | Cybersecurity Consultant · Manaus',
+  metadataBase: new URL('https://solonsec.org'),
+  title: 'Solon Barroso | Red Team, AppSec, Pentest & Desenvolvimento Seguro',
   description:
-    '18 anos de experiência em cibersegurança. EASM, Pentest, vCISO, LGPD/DPO. Consultor especializado para empresas em Manaus e em todo o Brasil.',
+    '18+ anos de experiência em cibersegurança e 5 CVEs publicados no MITRE. EASM Shield, Pentest Web/API/Mobile, Desenvolvimento Seguro, Automações SecOps, vCISO e LGPD/DPO.',
   keywords: [
     'consultor cibersegurança Manaus',
-    'pentest Manaus',
-    'LGPD DPO Manaus',
+    'pentest Web API Mobile Brasil',
+    'desenvolvimento seguro Secure by Design',
+    'LGPD DPO externo',
     'EASM attack surface management Brasil',
-    'segurança da informação Amazonas',
-    'vCISO Brasil',
+    'vCISO fracional Brasil',
+    'automações SecOps GVUL',
   ],
   openGraph: {
-    title: 'Solon Barroso | Cybersecurity Consultant',
-    description: '18 anos · 40+ certificações · EASM · Pentest · vCISO · LGPD/DPO',
+    title: 'Solon Barroso | Red Team · AppSec · EASM · Desenvolvimento Seguro',
+    description:
+      '18+ anos · 5 CVEs no MITRE · EASM Shield · Pentest · Desenvolvimento Seguro · vCISO · LGPD/DPO',
     type: 'website',
+    url: 'https://solonsec.org',
   },
 }
 

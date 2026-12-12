@@ -1,10 +1,38 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { SiteNav } from '../../components/SiteNav'
+import {
+  buildSafeMailto,
+  safeLookup,
+  sanitizeMultiline,
+  sanitizeSingleLine,
+  validateEmailInput,
+} from '../../lib/form-security'
 
-const PRODUCTS = [
+type LgpdServiceKey = '' | 'diagnostico-lgpd' | 'dpo-externo' | 'bundle-easm' | 'duvida'
+
+const SERVICE_LABELS: Record<Exclude<LgpdServiceKey, ''>, string> = {
+  'diagnostico-lgpd': 'Projeto de Adequação LGPD (R$2.500 – R$4.000)',
+  'dpo-externo': 'DPO Externo — Retainer (R$1.500 – R$2.500/mês)',
+  'bundle-easm': 'Bundle LGPD + EASM Starter 3 meses (a partir de R$3.200)',
+  duvida: 'Dúvida / Outro',
+}
+
+const PRODUCTS: Array<{
+  icon: string
+  serviceKey: Exclude<LgpdServiceKey, ''>
+  title: string
+  tag: string
+  price: string
+  priceNote: string
+  timeline: string
+  highlight: boolean
+  deliverables: string[]
+}> = [
   {
     icon: '🔍',
+    serviceKey: 'diagnostico-lgpd',
     title: 'Projeto de Adequação LGPD',
     tag: 'entrega única · prazo definido',
     price: 'R$2.500 – R$4.000',
@@ -23,6 +51,7 @@ const PRODUCTS = [
   },
   {
     icon: '🛡️',
+    serviceKey: 'dpo-externo',
     title: 'DPO Externo — Retainer',
     tag: 'recorrente mensal · sem CLT',
     price: 'R$1.500 – R$2.500',
@@ -74,39 +103,86 @@ const FAQS = [
 
 export default function LGPDPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null)
-  const [form, setForm] = useState({ name: '', email: '', company: '', service: '', message: '' })
+  const [copied, setCopied] = useState<'idle' | 'ok' | 'err'>('idle')
+  const [formError, setFormError] = useState('')
+  const [form, setForm] = useState<{
+    name: string
+    email: string
+    company: string
+    service: LgpdServiceKey
+    message: string
+  }>({ name: '', email: '', company: '', service: '', message: '' })
   const [sent, setSent] = useState(false)
+
+  const summaryText = useMemo(() => {
+    const safeName = sanitizeSingleLine(form.name, 80) || '-'
+    const safeCompany = sanitizeSingleLine(form.company, 100) || 'Sem empresa'
+    const safeEmail = sanitizeSingleLine(form.email, 120) || '-'
+    const safeService = form.service ? safeLookup(SERVICE_LABELS, form.service, 'A definir') : 'A definir'
+    const safeMessage = sanitizeMultiline(form.message, 900) || '-'
+    return [
+      '=== SOLICITAÇÃO LGPD / DPO · SOLON.SEC ===',
+      `Nome: ${safeName}`,
+      `Empresa: ${safeCompany}`,
+      `Email: ${safeEmail}`,
+      `Serviço de interesse: ${safeService}`,
+      '',
+      safeMessage,
+    ].join('\n')
+  }, [form])
+
+  const mailtoHref = useMemo(() => {
+    const safeClient = sanitizeSingleLine(form.company || form.name, 80) || 'Novo Cliente'
+    return buildSafeMailto(`[LGPD/DPO] Solicitação de ${safeClient}`, summaryText)
+  }, [form.company, form.name, summaryText])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    const subject = encodeURIComponent(`[LGPD/DPO] Solicitação de ${form.company || form.name}`)
-    const body = encodeURIComponent(
-      `Nome: ${form.name}\nEmpresa: ${form.company}\nEmail: ${form.email}\nServiço: ${form.service}\n\n${form.message}`
-    )
-    window.location.href = `mailto:suporte@solonsec.org?subject=${subject}&body=${body}`
+    const cleanName = sanitizeSingleLine(form.name, 80)
+    if (cleanName.length < 2) {
+      setFormError('Informe seu nome.')
+      return
+    }
+    const emailCheck = validateEmailInput(form.email)
+    if (!emailCheck.ok) {
+      setFormError(emailCheck.error || 'E-mail inválido.')
+      return
+    }
+    const cleanMsg = sanitizeMultiline(form.message, 900)
+    if (cleanMsg.length < 5) {
+      setFormError('Descreva brevemente o contexto ou dúvida.')
+      return
+    }
+    setFormError('')
+    setForm(prev => ({
+      ...prev,
+      name: cleanName,
+      email: emailCheck.normalized,
+      company: sanitizeSingleLine(prev.company, 100),
+      message: cleanMsg,
+    }))
+    window.location.href = mailtoHref
     setSent(true)
+  }
+
+  const handleCopy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        setCopied('err')
+        return
+      }
+      await navigator.clipboard.writeText(summaryText)
+      setCopied('ok')
+      setTimeout(() => setCopied('idle'), 2500)
+    } catch {
+      setCopied('err')
+    }
   }
 
   return (
     <div className="min-h-screen bg-bg text-text">
 
-      {/* ── NAV ── */}
-      <nav className="fixed top-0 w-full z-50 border-b border-border bg-bg/80 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
-          <a href="/" className="font-mono text-brand font-bold tracking-tight hover:opacity-80 transition-opacity">
-            solon<span className="text-textSub">.sec</span>
-          </a>
-          <div className="hidden sm:flex items-center gap-6 text-sm text-textSub">
-            <a href="/" className="hover:text-brand transition-colors">← Início</a>
-            <a href="https://easm.solonsec.org" target="_blank" rel="noopener noreferrer" className="hover:text-brand transition-colors">EASM Shield</a>
-            <a href="#contato"
-               className="px-4 py-1.5 rounded border border-brand text-brand text-xs font-mono
-                          hover:bg-brand hover:text-bg transition-all">
-              Solicitar proposta
-            </a>
-          </div>
-        </div>
-      </nav>
+      <SiteNav current="lgpd" ctaHref="#contato" ctaLabel="Solicitar proposta" />
 
       {/* ── HERO ── */}
       <section className="relative pt-32 pb-24 px-6 overflow-hidden">
@@ -185,10 +261,14 @@ export default function LGPDPage() {
                 <p className="text-textSub text-sm">
                   Inclua o EASM Shield no diagnóstico e identifique dados pessoais expostos na internet antes de criar o RoPA.
                   O relatório LGPD fica muito mais preciso e completo.
-                  <span className="text-brand font-semibold"> A partir de R$5.500 o bundle.</span>
+                  <span className="text-brand font-semibold"> A partir de R$3.200 o bundle</span> (economia vs contratação separada).
                 </p>
               </div>
               <a href="#contato"
+                 onClick={() => {
+                   setSent(false)
+                   setForm(f => ({ ...f, service: 'bundle-easm' }))
+                 }}
                  className="shrink-0 px-5 py-2.5 bg-brand text-bg text-sm font-medium rounded-lg hover:bg-brandDim transition-all text-center">
                 Solicitar bundle →
               </a>
@@ -228,6 +308,10 @@ export default function LGPDPage() {
                   ))}
                 </ul>
                 <a href="#contato"
+                   onClick={() => {
+                     setSent(false)
+                     setForm(f => ({ ...f, service: p.serviceKey }))
+                   }}
                    className={`block text-center py-2.5 rounded-lg text-sm font-medium transition-all
                      ${p.highlight
                        ? 'bg-brand text-bg hover:bg-brandDim'
@@ -275,27 +359,55 @@ export default function LGPDPage() {
           </p>
 
           {sent ? (
-            <div className="p-6 rounded-xl border border-brand bg-brand/5 text-center">
-              <div className="text-brand text-2xl mb-2">✓</div>
-              <p className="font-semibold">Solicitação enviada!</p>
-              <p className="text-textSub text-sm mt-1">
-                Se o email não abriu: <span className="text-brand">suporte@solonsec.org</span>
-              </p>
+            <div className="p-6 rounded-xl border border-brand bg-brand/5 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="text-brand text-2xl">✓</div>
+                <div>
+                  <p className="font-semibold">Solicitação pronta para envio!</p>
+                  <p className="text-textSub text-xs mt-0.5">
+                    Se o aplicativo de e-mail não abriu, copie o resumo abaixo e envie para{' '}
+                    <span className="text-brand font-mono">suporte@solonsec.org</span>.
+                  </p>
+                </div>
+              </div>
+              <pre className="p-4 rounded-lg border border-border bg-surface text-xs text-textSub font-mono whitespace-pre-wrap overflow-x-auto">
+                {summaryText}
+              </pre>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" onClick={handleCopy}
+                  className="px-4 py-2 rounded-lg bg-brand text-bg text-xs font-bold hover:bg-brandDim transition-all">
+                  {copied === 'ok' ? '✓ Copiado!' : copied === 'err' ? 'Selecione o texto acima' : 'Copiar resumo'}
+                </button>
+                <a href={mailtoHref}
+                  className="px-4 py-2 rounded-lg border border-brand text-brand text-xs font-mono hover:bg-brand hover:text-bg transition-all">
+                  Reabrir e-mail →
+                </a>
+                <button type="button" onClick={() => setSent(false)}
+                  className="px-4 py-2 rounded-lg border border-border text-textSub text-xs hover:border-brand transition-all">
+                  Editar mensagem
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs text-muted font-mono mb-1 block">Nome *</label>
-                  <input required value={form.name}
-                    onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                  <input required maxLength={80} value={form.name}
+                    onChange={e => {
+                      setFormError('')
+                      setForm(f => ({ ...f, name: e.target.value }))
+                    }}
                     className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-brand transition-colors"
                     placeholder="Seu nome" />
                 </div>
                 <div>
                   <label className="text-xs text-muted font-mono mb-1 block">Email *</label>
-                  <input required type="email" value={form.email}
-                    onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                  <input required type="email" maxLength={120} value={form.email}
+                    onChange={e => {
+                      setFormError('')
+                      setForm(f => ({ ...f, email: e.target.value }))
+                    }}
                     className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-brand transition-colors"
                     placeholder="voce@empresa.com" />
                 </div>
@@ -303,7 +415,7 @@ export default function LGPDPage() {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs text-muted font-mono mb-1 block">Empresa</label>
-                  <input value={form.company}
+                  <input maxLength={100} value={form.company}
                     onChange={e => setForm(f => ({ ...f, company: e.target.value }))}
                     className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-brand transition-colors"
                     placeholder="Nome da empresa" />
@@ -311,23 +423,29 @@ export default function LGPDPage() {
                 <div>
                   <label className="text-xs text-muted font-mono mb-1 block">Serviço de interesse</label>
                   <select value={form.service}
-                    onChange={e => setForm(f => ({ ...f, service: e.target.value }))}
+                    onChange={e => setForm(f => ({ ...f, service: e.target.value as LgpdServiceKey }))}
                     className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm text-text focus:outline-none focus:border-brand transition-colors">
                     <option value="">Selecionar…</option>
                     <option value="diagnostico-lgpd">Projeto de Adequação LGPD</option>
                     <option value="dpo-externo">DPO Externo — Retainer</option>
-                    <option value="bundle-easm">Bundle LGPD + EASM</option>
+                    <option value="bundle-easm">Bundle LGPD + EASM (a partir de R$3.200)</option>
                     <option value="duvida">Dúvida / Outro</option>
                   </select>
                 </div>
               </div>
               <div>
-                <label className="text-xs text-muted font-mono mb-1 block">Contexto ou dúvida *</label>
-                <textarea required rows={4} value={form.message}
-                  onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
+                <label className="text-xs text-muted font-mono mb-1 block">Contexto ou dúvida * (máx. 900 caracteres)</label>
+                <textarea required rows={4} maxLength={900} value={form.message}
+                  onChange={e => {
+                    setFormError('')
+                    setForm(f => ({ ...f, message: e.target.value }))
+                  }}
                   className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-brand transition-colors resize-none"
                   placeholder="Ex: somos uma fintech com ~5.000 clientes, nunca fizemos diagnóstico LGPD, precisamos de DPO para responder à ANPD…" />
               </div>
+              {formError && (
+                <p className="text-xs text-red-400 font-mono">{formError}</p>
+              )}
               <button type="submit"
                 className="w-full py-3 bg-brand text-bg font-bold rounded-lg hover:bg-brandDim transition-all text-sm">
                 Enviar solicitação →

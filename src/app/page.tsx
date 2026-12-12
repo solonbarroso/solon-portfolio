@@ -1,6 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { SiteNav } from '../components/SiteNav'
+import {
+  buildSafeMailto,
+  sanitizeMultiline,
+  sanitizeSingleLine,
+  validateEmailInput,
+} from '../lib/form-security'
 
 const CERTS_OFFENSIVE = [
   'CAPenX', 'CNPen', 'CAPen', 'CMPen',
@@ -125,18 +132,6 @@ const SERVICES = [
   },
 ]
 
-const CONTROL_AND_BIDI_RE = /[\u0000-\u001F\u007F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g
-const MULTILINE_CONTROL_AND_BIDI_RE = /[\u0000-\u0009\u000B-\u001F\u007F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g
-const EMAIL_BASIC_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@<>()[\]\\,;:"']{2,}$/
-
-function sanitizeSingleLine(value: string, maxLen: number): string {
-  return value.replace(CONTROL_AND_BIDI_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen)
-}
-
-function sanitizeMultiline(value: string, maxLen: number): string {
-  return value.replace(/\r\n?/g, '\n').replace(MULTILINE_CONTROL_AND_BIDI_RE, '').trim().slice(0, maxLen)
-}
-
 const SEVERITY_COLOR: Record<string, string> = {
   Critical: 'text-red-400 border-red-400/30 bg-red-400/5',
   High: 'text-orange-400 border-orange-400/30 bg-orange-400/5',
@@ -144,63 +139,71 @@ const SEVERITY_COLOR: Record<string, string> = {
 
 export default function Home() {
   const [form, setForm] = useState({ name: '', email: '', company: '', message: '' })
+  const [copied, setCopied] = useState<'idle' | 'ok' | 'err'>('idle')
   const [formError, setFormError] = useState('')
   const [sent, setSent] = useState(false)
+
+  const summaryText = useMemo(() => {
+    const cleanName = sanitizeSingleLine(form.name, 80) || '-'
+    const cleanCompany = sanitizeSingleLine(form.company, 100) || '-'
+    const cleanEmail = sanitizeSingleLine(form.email, 120) || '-'
+    const cleanMessage = sanitizeMultiline(form.message, 900) || '-'
+    return `Nome: ${cleanName}\nEmpresa: ${cleanCompany}\nEmail: ${cleanEmail}\n\n${cleanMessage}`
+  }, [form])
+
+  const mailtoHref = useMemo(() => {
+    const cleanName = sanitizeSingleLine(form.name, 80)
+    const cleanCompany = sanitizeSingleLine(form.company, 100)
+    return buildSafeMailto(`[Portfolio] Contato de ${cleanCompany || cleanName || 'Novo Contato'}`, summaryText)
+  }, [form.company, form.name, summaryText])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     const cleanName = sanitizeSingleLine(form.name, 80)
-    const cleanEmail = sanitizeSingleLine(form.email, 120)
-    const cleanCompany = sanitizeSingleLine(form.company, 100) || '-'
-    const cleanMessage = sanitizeMultiline(form.message, 900)
-
     if (cleanName.length < 2) {
       setFormError('Informe seu nome.')
       return
     }
-    if (!EMAIL_BASIC_RE.test(cleanEmail)) {
-      setFormError('Informe um e-mail válido.')
+    const emailCheck = validateEmailInput(form.email)
+    if (!emailCheck.ok) {
+      setFormError(emailCheck.error || 'Informe um e-mail válido.')
       return
     }
+    const cleanMessage = sanitizeMultiline(form.message, 900)
     if (cleanMessage.length < 5) {
       setFormError('Descreva brevemente sua necessidade.')
       return
     }
     setFormError('')
-
-    const subject = encodeURIComponent(`[Portfolio] Contato de ${cleanCompany !== '-' ? cleanCompany : cleanName}`)
-    const rawBody = `Nome: ${cleanName}\nEmpresa: ${cleanCompany}\nEmail: ${cleanEmail}\n\n${cleanMessage}`
-    const prefix = `mailto:suporte@solonsec.org?subject=${subject}&body=`
-    let encodedBody = encodeURIComponent(rawBody)
-    if (prefix.length + encodedBody.length > 1900) {
-      encodedBody = encodeURIComponent(rawBody.slice(0, 700) + '\n\n[Mensagem resumida — envie detalhes adicionais por e-mail]')
-    }
-    window.location.href = prefix + encodedBody
+    setForm(prev => ({
+      ...prev,
+      name: cleanName,
+      email: emailCheck.normalized,
+      company: sanitizeSingleLine(prev.company, 100),
+      message: cleanMessage,
+    }))
+    window.location.href = mailtoHref
     setSent(true)
+  }
+
+  const handleCopy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        setCopied('err')
+        return
+      }
+      await navigator.clipboard.writeText(summaryText)
+      setCopied('ok')
+      setTimeout(() => setCopied('idle'), 2500)
+    } catch {
+      setCopied('err')
+    }
   }
 
   return (
     <div className="min-h-screen bg-bg text-text">
 
-      {/* ── NAV ── */}
-      <nav className="fixed top-0 w-full z-50 border-b border-border bg-bg/80 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
-          <span className="font-mono text-brand font-bold tracking-tight">
-            solon<span className="text-textSub">.sec</span>
-          </span>
-          <div className="hidden sm:flex items-center gap-6 text-sm text-textSub">
-            <a href="#services" className="hover:text-brand transition-colors">Serviços</a>
-            <a href="https://easm.solonsec.org" target="_blank" rel="noopener noreferrer" className="hover:text-brand transition-colors">EASM Shield</a>
-            <a href="#cves"     className="hover:text-brand transition-colors">CVEs</a>
-            <a href="#about"    className="hover:text-brand transition-colors">Sobre</a>
-            <a href="#contact"
-               className="px-4 py-1.5 rounded border border-brand text-brand text-xs font-mono
-                          hover:bg-brand hover:text-bg transition-all">
-              Contato
-            </a>
-          </div>
-        </div>
-      </nav>
+      <SiteNav current="home" ctaHref="#contact" ctaLabel="Contato" />
 
       {/* ── HERO ── */}
       <section className="relative pt-32 pb-24 px-6 overflow-hidden">
@@ -361,23 +364,31 @@ export default function Home() {
           </div>
 
           {/* Card Demo Gratuito */}
-          <a href="https://easm.solonsec.org" target="_blank" rel="noopener noreferrer"
-             className="block mb-6 p-5 rounded-xl border border-brand/40 bg-brand/5 hover:bg-brand/10 transition-all group">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-[10px] font-mono text-brand font-bold mb-1">🎯 EXPERIMENTE GRÁTIS</div>
-                <div className="text-lg font-bold">Demo Gratuito — Scan do seu domínio</div>
-                <div className="text-sm text-textSub mt-1">Resultados em ~5 minutos · Sem cadastro · Sem cartão</div>
+          <div className="mb-6 p-5 rounded-xl border border-brand/40 bg-brand/5">
+            <a href="https://easm.solonsec.org" target="_blank" rel="noopener noreferrer"
+               className="block hover:opacity-90 transition-opacity group">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-[10px] font-mono text-brand font-bold mb-1">🎯 EXPERIMENTE GRÁTIS</div>
+                  <div className="text-lg font-bold">Demo Gratuito — Scan do seu domínio</div>
+                  <div className="text-sm text-textSub mt-1">Resultados em ~5 minutos · Sem cadastro · Sem cartão</div>
+                </div>
+                <span className="text-brand text-xl group-hover:translate-x-1 transition-transform">→</span>
               </div>
-              <span className="text-brand text-xl group-hover:translate-x-1 transition-transform">→</span>
+              <div className="flex flex-wrap gap-3 mt-3 text-xs text-textSub">
+                <span>✓ Mapa de subdomínios</span>
+                <span>✓ Portas expostas</span>
+                <span>✓ Shadow IT</span>
+                <span>✓ Score de risco 0-100</span>
+              </div>
+            </a>
+            <div className="mt-3 pt-3 border-t border-brand/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-textSub">Já rodou seu scan e quer validar o que é explorável?</span>
+              <a href="/pentest" className="font-mono text-brand hover:underline">
+                Validar riscos com 25% OFF (clientes EASM) →
+              </a>
             </div>
-            <div className="flex flex-wrap gap-3 mt-3 text-xs text-textSub">
-              <span>✓ Mapa de subdomínios</span>
-              <span>✓ Portas expostas</span>
-              <span>✓ Shadow IT</span>
-              <span>✓ Score de risco 0-100</span>
-            </div>
-          </a>
+          </div>
 
           {/* Banner Promoção Relâmpago */}
           <div className="mb-6 p-4 rounded-xl border border-yellow-500/40 bg-yellow-500/10 flex items-center gap-3">
@@ -612,13 +623,34 @@ export default function Home() {
           </p>
 
           {sent ? (
-            <div className="p-6 rounded-xl border border-brand bg-brand/5 text-center">
-              <div className="text-brand text-2xl mb-2">✓</div>
-              <p className="font-semibold">Mensagem preparada!</p>
-              <p className="text-textSub text-sm mt-1">
-                Seu cliente de email deve ter aberto. Se não, escreva para{' '}
-                <span className="text-brand">suporte@solonsec.org</span>
-              </p>
+            <div className="p-6 rounded-xl border border-brand bg-brand/5 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="text-brand text-2xl">✓</div>
+                <div>
+                  <p className="font-semibold">Mensagem preparada!</p>
+                  <p className="text-textSub text-xs mt-0.5">
+                    Se seu cliente de email não abriu, copie o texto abaixo e envie para{' '}
+                    <span className="text-brand font-mono">suporte@solonsec.org</span>.
+                  </p>
+                </div>
+              </div>
+              <pre className="p-4 rounded-lg border border-border bg-bg text-xs text-textSub font-mono whitespace-pre-wrap overflow-x-auto">
+                {summaryText}
+              </pre>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" onClick={handleCopy}
+                  className="px-4 py-2 rounded-lg bg-brand text-bg text-xs font-bold hover:bg-brandDim transition-all">
+                  {copied === 'ok' ? '✓ Copiado!' : copied === 'err' ? 'Selecione o texto acima' : 'Copiar mensagem'}
+                </button>
+                <a href={mailtoHref}
+                  className="px-4 py-2 rounded-lg border border-brand text-brand text-xs font-mono hover:bg-brand hover:text-bg transition-all">
+                  Reabrir e-mail →
+                </a>
+                <button type="button" onClick={() => setSent(false)}
+                  className="px-4 py-2 rounded-lg border border-border text-textSub text-xs hover:border-brand transition-all">
+                  Nova mensagem
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">

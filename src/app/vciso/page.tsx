@@ -1,6 +1,22 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { SiteNav } from '../../components/SiteNav'
+import {
+  buildSafeMailto,
+  safeLookup,
+  sanitizeMultiline,
+  sanitizeSingleLine,
+  validateEmailInput,
+} from '../../lib/form-security'
+
+type VCISOPlanKey = 'vciso-essencial' | 'vciso-easm' | 'bundle-lgpd-dpo'
+
+const PLAN_LABELS: Record<VCISOPlanKey, string> = {
+  'vciso-essencial': 'vCISO Essencial (R$3.000/mês)',
+  'vciso-easm': 'vCISO + EASM Shield Growth (R$3.500/mês)',
+  'bundle-lgpd-dpo': 'Bundle vCISO + LGPD/DPO Externo (sob proposta)',
+}
 
 const DELIVERABLES = [
   {
@@ -35,8 +51,18 @@ const DELIVERABLES = [
   },
 ]
 
-const PLANS = [
+const PLANS: Array<{
+  key: VCISOPlanKey
+  title: string
+  price: string
+  period: string
+  note: string
+  features: string[]
+  highlight: boolean
+  cta: string
+}> = [
   {
+    key: 'vciso-essencial',
     title: 'vCISO Essencial',
     price: 'R$3.000',
     period: '/mês',
@@ -53,6 +79,7 @@ const PLANS = [
     cta: 'Solicitar proposta',
   },
   {
+    key: 'vciso-easm',
     title: 'vCISO + EASM Shield',
     price: 'R$3.500',
     period: '/mês',
@@ -95,40 +122,89 @@ const FAQS = [
 
 export default function VCISOPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null)
-  const [form, setForm] = useState({ name: '', email: '', company: '', employees: '', message: '' })
+  const [copied, setCopied] = useState<'idle' | 'ok' | 'err'>('idle')
+  const [formError, setFormError] = useState('')
+  const [form, setForm] = useState<{
+    name: string
+    email: string
+    company: string
+    employees: string
+    plan: VCISOPlanKey
+    message: string
+  }>({ name: '', email: '', company: '', employees: '', plan: 'vciso-easm', message: '' })
   const [sent, setSent] = useState(false)
+
+  const summaryText = useMemo(() => {
+    const safeName = sanitizeSingleLine(form.name, 80) || '-'
+    const safeCompany = sanitizeSingleLine(form.company, 100) || 'Sem empresa'
+    const safeEmail = sanitizeSingleLine(form.email, 120) || '-'
+    const safeEmployees = sanitizeSingleLine(form.employees, 20) || 'Não informado'
+    const safePlan = safeLookup(PLAN_LABELS, form.plan, PLAN_LABELS['vciso-easm'])
+    const safeMessage = sanitizeMultiline(form.message, 900) || '-'
+    return [
+      '=== SOLICITAÇÃO VCISO FRACIONAL · SOLON.SEC ===',
+      `Nome: ${safeName}`,
+      `Empresa: ${safeCompany}`,
+      `Email: ${safeEmail}`,
+      `Funcionários: ${safeEmployees}`,
+      `Plano de interesse: ${safePlan}`,
+      '',
+      safeMessage,
+    ].join('\n')
+  }, [form])
+
+  const mailtoHref = useMemo(() => {
+    const safeClient = sanitizeSingleLine(form.company || form.name, 80) || 'Novo Cliente'
+    return buildSafeMailto(`[vCISO] Solicitação de ${safeClient}`, summaryText)
+  }, [form.company, form.name, summaryText])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    const subject = encodeURIComponent(`[vCISO] Solicitação de ${form.company || form.name}`)
-    const body = encodeURIComponent(
-      `Nome: ${form.name}\nEmpresa: ${form.company}\nEmail: ${form.email}\nFuncionários: ${form.employees}\n\n${form.message}`
-    )
-    window.location.href = `mailto:suporte@solonsec.org?subject=${subject}&body=${body}`
+    const cleanName = sanitizeSingleLine(form.name, 80)
+    if (cleanName.length < 2) {
+      setFormError('Informe seu nome.')
+      return
+    }
+    const emailCheck = validateEmailInput(form.email)
+    if (!emailCheck.ok) {
+      setFormError(emailCheck.error || 'E-mail inválido.')
+      return
+    }
+    const cleanMsg = sanitizeMultiline(form.message, 900)
+    if (cleanMsg.length < 5) {
+      setFormError('Descreva brevemente o desafio ou dúvida.')
+      return
+    }
+    setFormError('')
+    setForm(prev => ({
+      ...prev,
+      name: cleanName,
+      email: emailCheck.normalized,
+      company: sanitizeSingleLine(prev.company, 100),
+      message: cleanMsg,
+    }))
+    window.location.href = mailtoHref
     setSent(true)
+  }
+
+  const handleCopy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        setCopied('err')
+        return
+      }
+      await navigator.clipboard.writeText(summaryText)
+      setCopied('ok')
+      setTimeout(() => setCopied('idle'), 2500)
+    } catch {
+      setCopied('err')
+    }
   }
 
   return (
     <div className="min-h-screen bg-bg text-text">
 
-      {/* ── NAV ── */}
-      <nav className="fixed top-0 w-full z-50 border-b border-border bg-bg/80 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
-          <a href="/" className="font-mono text-brand font-bold tracking-tight hover:opacity-80 transition-opacity">
-            solon<span className="text-textSub">.sec</span>
-          </a>
-          <div className="hidden sm:flex items-center gap-6 text-sm text-textSub">
-            <a href="/" className="hover:text-brand transition-colors">← Início</a>
-            <a href="https://easm.solonsec.org" target="_blank" rel="noopener noreferrer" className="hover:text-brand transition-colors">EASM Shield</a>
-            <a href="/pentest" className="hover:text-brand transition-colors">Pentest</a>
-            <a href="#contato"
-               className="px-4 py-1.5 rounded border border-brand text-brand text-xs font-mono
-                          hover:bg-brand hover:text-bg transition-all">
-              Solicitar proposta
-            </a>
-          </div>
-        </div>
-      </nav>
+      <SiteNav current="vciso" ctaHref="#contato" ctaLabel="Solicitar proposta" />
 
       {/* ── HERO ── */}
       <section className="relative pt-32 pb-24 px-6 overflow-hidden">
@@ -210,7 +286,7 @@ export default function VCISOPage() {
           <div className="mt-6 p-4 rounded-xl border border-border bg-bg/50">
             <p className="text-sm text-textSub">
               <span className="text-text font-semibold">O que NÃO está incluso:</span>{' '}
-              SOC 24/7, gestão de SIEM/EDR, pentest (disponível com 25% OFF para clientes vCISO),
+              SOC 24/7, gestão de SIEM/EDR, pentest (disponível com 25% OFF nos Portes M e G para clientes vCISO + EASM Shield),
               forense digital, resposta a incidentes presencial. O vCISO é estratégico e consultivo.
             </p>
           </div>
@@ -247,6 +323,10 @@ export default function VCISOPage() {
                   ))}
                 </ul>
                 <a href="#contato"
+                   onClick={() => {
+                     setSent(false)
+                     setForm(f => ({ ...f, plan: p.key }))
+                   }}
                    className={`block text-center py-2.5 rounded-lg text-sm font-medium transition-all
                      ${p.highlight
                        ? 'bg-brand text-bg hover:bg-brandDim'
@@ -302,36 +382,63 @@ export default function VCISOPage() {
           </p>
 
           {sent ? (
-            <div className="p-6 rounded-xl border border-brand bg-brand/5 text-center">
-              <div className="text-brand text-2xl mb-2">✓</div>
-              <p className="font-semibold">Solicitação enviada!</p>
-              <p className="text-textSub text-sm mt-1">
-                Se seu cliente de email não abriu, escreva para{' '}
-                <span className="text-brand">suporte@solonsec.org</span>
-              </p>
+            <div className="p-6 rounded-xl border border-brand bg-brand/5 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="text-brand text-2xl">✓</div>
+                <div>
+                  <p className="font-semibold">Solicitação pronta para envio!</p>
+                  <p className="text-textSub text-xs mt-0.5">
+                    Se o aplicativo de e-mail não abriu, copie o resumo abaixo e envie para{' '}
+                    <span className="text-brand font-mono">suporte@solonsec.org</span>.
+                  </p>
+                </div>
+              </div>
+              <pre className="p-4 rounded-lg border border-border bg-surface text-xs text-textSub font-mono whitespace-pre-wrap overflow-x-auto">
+                {summaryText}
+              </pre>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" onClick={handleCopy}
+                  className="px-4 py-2 rounded-lg bg-brand text-bg text-xs font-bold hover:bg-brandDim transition-all">
+                  {copied === 'ok' ? '✓ Copiado!' : copied === 'err' ? 'Selecione o texto acima' : 'Copiar resumo'}
+                </button>
+                <a href={mailtoHref}
+                  className="px-4 py-2 rounded-lg border border-brand text-brand text-xs font-mono hover:bg-brand hover:text-bg transition-all">
+                  Reabrir e-mail →
+                </a>
+                <button type="button" onClick={() => setSent(false)}
+                  className="px-4 py-2 rounded-lg border border-border text-textSub text-xs hover:border-brand transition-all">
+                  Editar solicitação
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs text-muted font-mono mb-1 block">Nome *</label>
-                  <input required value={form.name}
-                    onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                  <input required maxLength={80} value={form.name}
+                    onChange={e => {
+                      setFormError('')
+                      setForm(f => ({ ...f, name: e.target.value }))
+                    }}
                     className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-brand transition-colors"
                     placeholder="Seu nome" />
                 </div>
                 <div>
                   <label className="text-xs text-muted font-mono mb-1 block">Email *</label>
-                  <input required type="email" value={form.email}
-                    onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                  <input required type="email" maxLength={120} value={form.email}
+                    onChange={e => {
+                      setFormError('')
+                      setForm(f => ({ ...f, email: e.target.value }))
+                    }}
                     className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-brand transition-colors"
                     placeholder="voce@empresa.com" />
                 </div>
               </div>
-              <div className="grid sm:grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-3 gap-4">
                 <div>
                   <label className="text-xs text-muted font-mono mb-1 block">Empresa</label>
-                  <input value={form.company}
+                  <input maxLength={100} value={form.company}
                     onChange={e => setForm(f => ({ ...f, company: e.target.value }))}
                     className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-brand transition-colors"
                     placeholder="Nome da empresa" />
@@ -348,14 +455,30 @@ export default function VCISOPage() {
                     <option value="200+">200+</option>
                   </select>
                 </div>
+                <div>
+                  <label className="text-xs text-muted font-mono mb-1 block">Plano de interesse</label>
+                  <select value={form.plan}
+                    onChange={e => setForm(f => ({ ...f, plan: e.target.value as VCISOPlanKey }))}
+                    className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm text-text focus:outline-none focus:border-brand transition-colors">
+                    <option value="vciso-easm">vCISO + EASM Shield (R$3.500/mês)</option>
+                    <option value="vciso-essencial">vCISO Essencial (R$3.000/mês)</option>
+                    <option value="bundle-lgpd-dpo">Bundle vCISO + LGPD/DPO</option>
+                  </select>
+                </div>
               </div>
               <div>
-                <label className="text-xs text-muted font-mono mb-1 block">Descreva o desafio ou dúvida *</label>
-                <textarea required rows={4} value={form.message}
-                  onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
+                <label className="text-xs text-muted font-mono mb-1 block">Descreva o desafio ou dúvida * (máx. 900 caracteres)</label>
+                <textarea required rows={4} maxLength={900} value={form.message}
+                  onChange={e => {
+                    setFormError('')
+                    setForm(f => ({ ...f, message: e.target.value }))
+                  }}
                   className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-brand transition-colors resize-none"
                   placeholder="Ex: precisamos de alguém para apresentar um relatório de segurança mensal para nosso conselho e criar nossas políticas de TI…" />
               </div>
+              {formError && (
+                <p className="text-xs text-red-400 font-mono">{formError}</p>
+              )}
               <button type="submit"
                 className="w-full py-3 bg-brand text-bg font-bold rounded-lg hover:bg-brandDim transition-all text-sm">
                 Enviar solicitação →
