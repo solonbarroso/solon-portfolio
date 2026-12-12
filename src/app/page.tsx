@@ -116,14 +116,26 @@ const SERVICES = [
   },
   {
     icon: '⚙️',
-    title: 'Automações de Segurança',
-    tag: 'R$800–R$5.000 por projeto · integrações sob orçamento',
-    desc: 'Scripts e pipelines sob medida: integração Tenable/EASM com Jira ou email, relatórios de segurança automatizados para diretoria, bots de monitoramento de zero-days (NVD + GitHub), dashboards de compliance e integração da API EASM com seu SIEM (Wazuh, Elastic). Descreva o que precisa — montamos a proposta.',
+    title: 'Automações de Segurança & SecOps',
+    tag: 'A partir de R$1.500 por projeto · ou sustentação mensal',
+    desc: 'Pipelines e integrações sob medida: conexão da solução de GVUL do cliente e EASM com Jira, GLPI ou ServiceNow (deduplicação e SLA), DevSecOps no CI/CD (bloqueio de segredos e CVEs), playbooks SOAR + triagem assistida por IA para SIEM (Wazuh, Elastic), coleta automática de evidências LGPD/ISO e alertas KEV/zero-days.',
     cta: 'Descrever minha necessidade',
     href: '#contact',
     highlight: false,
   },
 ]
+
+const CONTROL_AND_BIDI_RE = /[\u0000-\u001F\u007F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g
+const MULTILINE_CONTROL_AND_BIDI_RE = /[\u0000-\u0009\u000B-\u001F\u007F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g
+const EMAIL_BASIC_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@<>()[\]\\,;:"']{2,}$/
+
+function sanitizeSingleLine(value: string, maxLen: number): string {
+  return value.replace(CONTROL_AND_BIDI_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen)
+}
+
+function sanitizeMultiline(value: string, maxLen: number): string {
+  return value.replace(/\r\n?/g, '\n').replace(MULTILINE_CONTROL_AND_BIDI_RE, '').trim().slice(0, maxLen)
+}
 
 const SEVERITY_COLOR: Record<string, string> = {
   Critical: 'text-red-400 border-red-400/30 bg-red-400/5',
@@ -132,15 +144,38 @@ const SEVERITY_COLOR: Record<string, string> = {
 
 export default function Home() {
   const [form, setForm] = useState({ name: '', email: '', company: '', message: '' })
+  const [formError, setFormError] = useState('')
   const [sent, setSent] = useState(false)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    const subject = encodeURIComponent(`[Portfolio] Contato de ${form.company || form.name}`)
-    const body = encodeURIComponent(
-      `Nome: ${form.name}\nEmpresa: ${form.company}\nEmail: ${form.email}\n\n${form.message}`
-    )
-    window.location.href = `mailto:suporte@solonsec.org?subject=${subject}&body=${body}`
+    const cleanName = sanitizeSingleLine(form.name, 80)
+    const cleanEmail = sanitizeSingleLine(form.email, 120)
+    const cleanCompany = sanitizeSingleLine(form.company, 100) || '-'
+    const cleanMessage = sanitizeMultiline(form.message, 900)
+
+    if (cleanName.length < 2) {
+      setFormError('Informe seu nome.')
+      return
+    }
+    if (!EMAIL_BASIC_RE.test(cleanEmail)) {
+      setFormError('Informe um e-mail válido.')
+      return
+    }
+    if (cleanMessage.length < 5) {
+      setFormError('Descreva brevemente sua necessidade.')
+      return
+    }
+    setFormError('')
+
+    const subject = encodeURIComponent(`[Portfolio] Contato de ${cleanCompany !== '-' ? cleanCompany : cleanName}`)
+    const rawBody = `Nome: ${cleanName}\nEmpresa: ${cleanCompany}\nEmail: ${cleanEmail}\n\n${cleanMessage}`
+    const prefix = `mailto:suporte@solonsec.org?subject=${subject}&body=`
+    let encodedBody = encodeURIComponent(rawBody)
+    if (prefix.length + encodedBody.length > 1900) {
+      encodedBody = encodeURIComponent(rawBody.slice(0, 700) + '\n\n[Mensagem resumida — envie detalhes adicionais por e-mail]')
+    }
+    window.location.href = prefix + encodedBody
     setSent(true)
   }
 
@@ -256,6 +291,15 @@ export default function Home() {
                 <p className="text-xs font-mono text-brand mb-3">{s.tag}</p>
                 <p className="text-textSub text-sm leading-relaxed mb-4">{s.desc}</p>
                 <a href={s.href}
+                   onClick={() => {
+                     if (s.href === '#contact') {
+                       setSent(false)
+                       setForm(f => (f.message ? f : {
+                         ...f,
+                         message: 'Tenho interesse em Automações de Segurança & SecOps:\n• Solução atual (GVUL / SIEM / CI/CD / ITSM): \n• O que precisa automatizar ou integrar: ',
+                       }))
+                     }
+                   }}
                    className={`text-sm font-medium transition-colors
                      ${s.highlight ? 'text-brand hover:text-brandDim' : 'text-textSub hover:text-brand'}`}>
                   {s.cta} →
@@ -556,18 +600,24 @@ export default function Home() {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs text-muted font-mono mb-1 block">Nome *</label>
-                  <input required
+                  <input required maxLength={80}
                     value={form.name}
-                    onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                    onChange={e => {
+                      setFormError('')
+                      setForm(f => ({ ...f, name: e.target.value }))
+                    }}
                     className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm
                                text-text placeholder:text-muted focus:outline-none focus:border-brand transition-colors"
                     placeholder="Seu nome" />
                 </div>
                 <div>
                   <label className="text-xs text-muted font-mono mb-1 block">Email *</label>
-                  <input required type="email"
+                  <input required type="email" maxLength={120}
                     value={form.email}
-                    onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                    onChange={e => {
+                      setFormError('')
+                      setForm(f => ({ ...f, email: e.target.value }))
+                    }}
                     className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm
                                text-text placeholder:text-muted focus:outline-none focus:border-brand transition-colors"
                     placeholder="voce@empresa.com" />
@@ -575,7 +625,7 @@ export default function Home() {
               </div>
               <div>
                 <label className="text-xs text-muted font-mono mb-1 block">Empresa</label>
-                <input
+                <input maxLength={100}
                   value={form.company}
                   onChange={e => setForm(f => ({ ...f, company: e.target.value }))}
                   className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm
@@ -584,14 +634,20 @@ export default function Home() {
               </div>
               <div>
                 <label className="text-xs text-muted font-mono mb-1 block">Como posso ajudar?</label>
-                <textarea required rows={4}
+                <textarea required rows={4} maxLength={900}
                   value={form.message}
-                  onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
+                  onChange={e => {
+                    setFormError('')
+                    setForm(f => ({ ...f, message: e.target.value }))
+                  }}
                   className="w-full bg-bg border border-border rounded-lg px-4 py-2.5 text-sm
                              text-text placeholder:text-muted focus:outline-none focus:border-brand
                              transition-colors resize-none"
                   placeholder="Descreva seu desafio ou o que você procura..." />
               </div>
+              {formError && (
+                <p className="text-xs text-red-400 font-mono">{formError}</p>
+              )}
               <button type="submit"
                 className="w-full py-3 bg-brand text-bg font-bold rounded-lg hover:bg-brandDim
                            transition-all brand-glow text-sm">
