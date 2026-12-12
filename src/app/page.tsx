@@ -307,6 +307,31 @@ export default function Home() {
               </div>
             ))}
           </div>
+
+          {/* Card destaque full-width: Desenvolvimento Seguro (Web / API / Mobile) */}
+          <div className="mt-4 p-6 rounded-xl border border-brand/40 bg-brand/5 hover:bg-brand/10 transition-all">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex-1">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <span className="text-xl">🧱</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-brand text-bg font-bold">
+                    NOVO · SECURE-BY-DESIGN
+                  </span>
+                  <span className="text-xs font-mono text-brand">
+                    A partir de R$4.500 · 1× Pentest Pré-Deploy incluso · 40% entrada (40/30/30)
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold mb-1">Desenvolvimento Seguro · Web, API &amp; Mobile</h3>
+                <p className="text-textSub text-sm leading-relaxed">
+                  Construímos sua aplicação Web, API ou Mobile já blindada contra BOLA/IDOR, falhas de autenticação, vazamento LGPD e riscos em gateways de pagamento — com engenharia assistida por IA, curadoria AppSec (5 CVEs), <span className="text-text font-medium">1 rodada de Pentest Pré-Deploy inclusa</span> antes de ir ao ar e opção de Programa de Segurança Contínua (EASM + ciclos anuais).
+                </p>
+              </div>
+              <a href="/desenvolvimento"
+                 className="shrink-0 px-5 py-2.5 bg-brand text-bg font-bold text-sm rounded-lg hover:bg-brandDim transition-all text-center">
+                Dimensionar aplicação →
+              </a>
+            </div>
+          </div>
         </div>
       </section>
 
